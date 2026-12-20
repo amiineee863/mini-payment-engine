@@ -1,8 +1,11 @@
 package com.minipay.domain.payment;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
+import com.minipay.domain.event.PaymentEvent;
 import com.minipay.domain.money.Money;
 
 public class Payment {
@@ -21,6 +24,8 @@ public class Payment {
     private Money refunded = Money.euros("0");
     private String bankReference;
     private String declineReason;
+
+    private final List<PaymentEvent> events = new ArrayList<>();
 
     private Payment(UUID id, String customerId, String country, Money amount, PaymentMethod method, Money fee,
                     Instant createdAt) {
@@ -41,25 +46,53 @@ public class Payment {
         if (amount.isZero()) {
             throw new IllegalArgumentException("The amount must be greater than zero");
         }
-        return new Payment(id, customerId, country, amount, method, fee, createdAt);
+        Payment payment = new Payment(id, customerId, country, amount, method, fee, createdAt);
+        payment.events.add(new PaymentEvent.Created(id));
+        return payment;
+    }
+
+    public static Payment restore(PaymentSnapshot s) {
+        Payment payment = new Payment(s.id(), s.customerId(), s.country(), s.amount(), s.method(), s.fee(),
+                s.createdAt());
+        payment.state = PaymentState.of(s.status());
+        payment.refunded = s.refunded();
+        payment.bankReference = s.bankReference();
+        payment.declineReason = s.declineReason();
+        return payment;
+    }
+
+    public PaymentSnapshot snapshot() {
+        return new PaymentSnapshot(id, customerId, country, amount, method, fee, createdAt, status(), refunded,
+                bankReference, declineReason);
+    }
+
+    /** Gives the events once, then forgets them. */
+    public List<PaymentEvent> pullEvents() {
+        List<PaymentEvent> pulled = List.copyOf(events);
+        events.clear();
+        return pulled;
     }
 
     public void authorize(String bankReference) {
         state = state.authorize();
         this.bankReference = bankReference;
+        events.add(new PaymentEvent.Authorized(id, bankReference));
     }
 
     public void decline(String reason) {
         state = state.decline();
         this.declineReason = reason;
+        events.add(new PaymentEvent.Declined(id, reason));
     }
 
     public void capture() {
         state = state.capture();
+        events.add(new PaymentEvent.Captured(id, amount, fee));
     }
 
     public void cancel() {
         state = state.cancel();
+        events.add(new PaymentEvent.Cancelled(id));
     }
 
     public void refund(Money refund) {
@@ -73,6 +106,7 @@ public class Payment {
         }
         refunded = refunded.plus(refund);
         state = next;
+        events.add(new PaymentEvent.Refunded(id, refund));
     }
 
     public UUID id() { return id; }
