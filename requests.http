@@ -1,0 +1,26 @@
+### To run from IntelliJ. Start the app first: ./mvnw spring-boot:run
+
+### 1. create (send it twice: same id)
+POST http://localhost:8080/api/payments
+Idempotency-Key: order-42
+Content-Type: application/json
+
+{"customerId": "client-1", "country": "FR", "amount": 100, "method": "CARD"}
+
+> {% client.global.set("id", response.body.id) %}
+
+### 2. authorize
+POST http://localhost:8080/api/payments/{{id}}/authorize
+
+### 3. capture (the second time: 409)
+POST http://localhost:8080/api/payments/{{id}}/capture
+
+### 4. refund a part
+POST http://localhost:8080/api/payments/{{id}}/refunds
+Idempotency-Key: refund-42
+Content-Type: application/json
+
+{"amount": 30}
+
+### 5. what happened
+GET http://localhost:8080/api/payments/{{id}}/history
