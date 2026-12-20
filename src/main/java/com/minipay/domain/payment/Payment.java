@@ -79,6 +79,11 @@ public class Payment {
         events.add(new PaymentEvent.Authorized(id, bankReference));
     }
 
+    /** To know it before calling the bank. */
+    public void checkCanBeAuthorized() {
+        state.authorize();
+    }
+
     public void decline(String reason) {
         state = state.decline();
         this.declineReason = reason;
@@ -107,6 +112,10 @@ public class Payment {
         refunded = refunded.plus(refund);
         state = next;
         events.add(new PaymentEvent.Refunded(id, refund));
+    }
+
+    public boolean isKnownByTheBank() {
+        return bankReference != null;
     }
 
     public UUID id() { return id; }
