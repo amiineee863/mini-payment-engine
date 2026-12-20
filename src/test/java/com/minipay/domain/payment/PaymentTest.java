@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.minipay.domain.event.PaymentEvent;
 import com.minipay.domain.money.Money;
 
 class PaymentTest {
@@ -104,6 +105,41 @@ class PaymentTest {
     void cannot_refund_zero() {
         assertThatThrownBy(() -> capturedPayment().refund(Money.euros("0")))
                 .isInstanceOf(InvalidRefundException.class);
+    }
+
+    @Test
+    void remembers_what_happened() {
+        Payment payment = capturedPayment();
+        payment.refund(Money.euros("30"));
+
+        assertThat(payment.pullEvents()).containsExactly(
+                new PaymentEvent.Created(payment.id()),
+                new PaymentEvent.Authorized(payment.id(), "BANK-REF"),
+                new PaymentEvent.Captured(payment.id(), Money.euros("100"), Money.euros("1.65")),
+                new PaymentEvent.Refunded(payment.id(), Money.euros("30")));
+        assertThat(payment.pullEvents()).isEmpty();
+    }
+
+    @Test
+    void a_refused_action_leaves_no_event() {
+        Payment payment = newPayment();
+        payment.pullEvents();
+
+        assertThatThrownBy(payment::capture).isInstanceOf(InvalidTransitionException.class);
+        assertThat(payment.pullEvents()).isEmpty();
+    }
+
+    @Test
+    void can_be_rebuilt_from_a_snapshot() {
+        Payment payment = capturedPayment();
+        payment.refund(Money.euros("30"));
+
+        Payment rebuilt = Payment.restore(payment.snapshot());
+
+        assertThat(rebuilt.snapshot()).isEqualTo(payment.snapshot());
+        assertThat(rebuilt.pullEvents()).isEmpty();
+        rebuilt.refund(Money.euros("70"));
+        assertThat(rebuilt.status()).isEqualTo(PaymentStatus.REFUNDED);
     }
 
     private static Payment newPayment() {
