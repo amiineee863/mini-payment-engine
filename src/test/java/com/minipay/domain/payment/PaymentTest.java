@@ -78,6 +78,34 @@ class PaymentTest {
                 PaymentMethod.CARD, Money.euros("0"), Instant.now())).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void a_payment_can_be_refunded_in_several_times() {
+        Payment payment = capturedPayment();
+
+        payment.refund(Money.euros("30"));
+        assertThat(payment.status()).isEqualTo(PaymentStatus.PARTIALLY_REFUNDED);
+        assertThat(payment.refunded()).isEqualTo(Money.euros("30"));
+
+        payment.refund(Money.euros("70"));
+        assertThat(payment.status()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThatThrownBy(() -> payment.refund(Money.euros("1"))).isInstanceOf(InvalidTransitionException.class);
+    }
+
+    @Test
+    void cannot_refund_more_than_what_is_left() {
+        Payment payment = capturedPayment();
+        payment.refund(Money.euros("30"));
+
+        assertThatThrownBy(() -> payment.refund(Money.euros("70.01"))).isInstanceOf(InvalidRefundException.class);
+        assertThat(payment.refunded()).isEqualTo(Money.euros("30"));
+    }
+
+    @Test
+    void cannot_refund_zero() {
+        assertThatThrownBy(() -> capturedPayment().refund(Money.euros("0")))
+                .isInstanceOf(InvalidRefundException.class);
+    }
+
     private static Payment newPayment() {
         return Payment.create(UUID.randomUUID(), "client-1", "FR", Money.euros("100"),
                 PaymentMethod.CARD, Money.euros("1.65"), Instant.parse("2026-12-20T10:00:00Z"));
