@@ -18,6 +18,7 @@ public class Payment {
     private final Instant createdAt;
 
     private PaymentStatus status = PaymentStatus.CREATED;
+    private Money refunded = Money.euros("0");
     private String bankReference;
     private String declineReason;
 
@@ -74,10 +75,22 @@ public class Payment {
     }
 
     public void refund(Money refund) {
-        if (status != PaymentStatus.CAPTURED) {
+        if (status != PaymentStatus.CAPTURED && status != PaymentStatus.PARTIALLY_REFUNDED) {
             throw new InvalidTransitionException(status, "refund");
         }
-        status = PaymentStatus.REFUNDED;
+        if (refund.isZero()) {
+            throw new InvalidRefundException("The refund must be greater than zero");
+        }
+        Money left = amount.minus(refunded);
+        if (refund.isGreaterThan(left)) {
+            throw new InvalidRefundException("Cannot refund " + refund + ", only " + left + " left");
+        }
+        refunded = refunded.plus(refund);
+        if (refunded.equals(amount)) {
+            status = PaymentStatus.REFUNDED;
+        } else {
+            status = PaymentStatus.PARTIALLY_REFUNDED;
+        }
     }
 
     public UUID id() { return id; }
@@ -95,6 +108,8 @@ public class Payment {
     public Instant createdAt() { return createdAt; }
 
     public PaymentStatus status() { return status; }
+
+    public Money refunded() { return refunded; }
 
     public String bankReference() { return bankReference; }
 
