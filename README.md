@@ -1,8 +1,7 @@
 # Mini payment engine
 
 Un petit moteur de paiement en Java 21 / Spring Boot : créer un paiement, l'autoriser, le capturer, l'annuler, le rembourser.
-Pas de front et pas de vraie banque. Le but c'est de pratiquer la conception (SOLID, design patterns, architecture hexagonale, TDD)
-sur un sujet où on en a vraiment besoin, parce qu'avec de l'argent une erreur se voit tout de suite.
+Pas de front et pas de vraie banque. Le but c'est de pratiquer la conception (SOLID, design patterns, architecture hexagonale, TDD).
 
 ## Lancer
 
