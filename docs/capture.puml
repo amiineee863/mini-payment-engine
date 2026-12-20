@@ -1,0 +1,37 @@
+@startuml capture
+skinparam shadowing false
+hide footbox
+actor Client
+participant PaymentController as C
+participant CapturePayment as U
+participant Payment as P
+participant "BankGateway\n(Alpha or Beta)" as B
+database PostgreSQL as DB
+participant AuditListener as A
+participant ReceiptListener as R
+
+Client -> C : POST /api/payments/{id}/capture
+C -> U : handle(id)
+group transaction
+  U -> DB : select ... for update
+  note right : a second capture waits here
+  DB --> U : payment
+  U -> P : capture()
+  alt state is not AUTHORIZED
+    P --> U : InvalidTransitionException
+    U --> C : rollback, the bank was never called
+    C --> Client : 409
+  else allowed
+    P --> U : state is now CAPTURED
+    U -> B : capture(payment)
+    B --> U : ok
+    U -> DB : save
+    U -> A : Captured event
+    A -> DB : insert audit_log
+  end
+end
+U -> R : Captured event, after commit
+R -> R : send the receipt
+U --> C : payment
+C --> Client : 200
+@enduml

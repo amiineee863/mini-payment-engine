@@ -1,0 +1,19 @@
+@startuml states
+!pragma layout smetana
+hide empty description
+skinparam shadowing false
+
+[*] --> CREATED
+CREATED --> AUTHORIZED : authorize [bank says yes]
+CREATED --> DECLINED : authorize [fraud or bank says no]
+CREATED --> CANCELLED : cancel
+AUTHORIZED --> CAPTURED : capture
+AUTHORIZED --> CANCELLED : cancel
+CAPTURED --> PARTIALLY_REFUNDED : refund [money left]
+CAPTURED --> REFUNDED : refund [all]
+PARTIALLY_REFUNDED --> PARTIALLY_REFUNDED : refund [money left]
+PARTIALLY_REFUNDED --> REFUNDED : refund [all]
+DECLINED --> [*]
+CANCELLED --> [*]
+REFUNDED --> [*]
+@enduml

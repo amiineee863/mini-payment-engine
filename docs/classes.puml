@@ -1,0 +1,93 @@
+@startuml classes
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam linetype polyline
+skinparam packageStyle rectangle
+
+package "domain" {
+  class Payment {
+    - amount : Money
+    - fee : Money
+    - refunded : Money
+    + authorize(reference)
+    + decline(reason)
+    + capture()
+    + cancel()
+    + refund(amount)
+    + pullEvents()
+  }
+  interface PaymentState <<State>> {
+    + authorize() : PaymentState
+    + capture() : PaymentState
+    + cancel() : PaymentState
+    + refund(nothingLeft) : PaymentState
+  }
+  class Created
+  class Authorized
+  class Captured
+  class "..." as Others
+
+  class FeeCalculator
+  interface FeePolicy <<Strategy>> {
+    + method()
+    + feeFor(amount) : Money
+  }
+  class CardFee
+  class TransferFee
+  class WalletFee
+
+  class FraudCheckChain
+  interface FraudCheck <<Chain of Responsibility>> {
+    + findProblem(payment)
+  }
+  class MaxAmountCheck
+  class BlockedCountryCheck
+  class TooManyPaymentsCheck
+}
+
+package "application" {
+  class CreatePayment
+  class AuthorizePayment
+  class BankRouter
+  interface BankGateway <<port>> {
+    + supports(method)
+    + authorize(payment)
+    + capture(payment)
+    + cancel(payment)
+    + refund(payment, amount)
+  }
+}
+
+package "adapter.bank" {
+  class AlphaBankAdapter <<Adapter>>
+  class BetaBankAdapter <<Adapter>>
+  class AlphaBankClient
+  class BetaBankClient
+}
+
+Payment *--> PaymentState
+PaymentState <|.. Created
+PaymentState <|.. Authorized
+PaymentState <|.. Captured
+PaymentState <|.. Others
+FeeCalculator o--> FeePolicy
+FeePolicy <|.. CardFee
+FeePolicy <|.. TransferFee
+FeePolicy <|.. WalletFee
+FraudCheckChain o--> FraudCheck
+FraudCheck <|.. MaxAmountCheck
+FraudCheck <|.. BlockedCountryCheck
+FraudCheck <|.. TooManyPaymentsCheck
+CreatePayment --> FeeCalculator
+CreatePayment ..> Payment
+AuthorizePayment ..> Payment
+AuthorizePayment --> FraudCheckChain
+AuthorizePayment --> BankRouter
+BankRouter o--> BankGateway
+BankGateway <|.. AlphaBankAdapter
+BankGateway <|.. BetaBankAdapter
+AlphaBankAdapter --> AlphaBankClient
+BetaBankAdapter --> BetaBankClient
+@enduml
