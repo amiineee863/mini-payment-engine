@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: mini-payment-engine
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # flyway creates the tables
+
+minipay:
+  fraud:
+    max-amount: 5000
+    blocked-countries: XX, ZZ # fake codes
+    max-payments: 3
+    window: 60s

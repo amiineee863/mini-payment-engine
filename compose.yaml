@@ -1,0 +1,10 @@
+# started automatically by ./mvnw spring-boot:run
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: minipay
+      POSTGRES_USER: minipay
+      POSTGRES_PASSWORD: minipay # local only
+    ports:
+      - "5432" # random free port, spring finds it
